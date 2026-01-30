@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D&D One-Shot Idea Generator</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background: #0b0d12; color: #e9eefc; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 18px; }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    .card { background: #121726; border: 1px solid #222a40; border-radius: 14px; padding: 14px; margin: 12px 0; }
+    label { display: block; font-size: 12px; opacity: .9; margin-bottom: 6px; }
+    input, select, button, textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3558; background: #0f1422; color: #e9eefc; }
+    textarea { min-height: 80px; resize: vertical; }
+    button { cursor: pointer; border: 1px solid #3a4a7a; background: #1a2340; font-weight: 800; }
+    button:hover { filter: brightness(1.08); }
+    .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+    .span2 { grid-column: span 2; }
+    .span3 { grid-column: span 3; }
+    .span4 { grid-column: span 4; }
+    .span6 { grid-column: span 6; }
+    .muted { opacity: .85; font-size: 13px; line-height: 1.35; }
+    .pill { display:inline-block; padding: 3px 8px; border-radius: 999px; border: 1px solid #2a3558; font-size: 12px; margin-right: 6px; margin-bottom: 6px; }
+    .idea { border: 1px solid #2a3558; background: #0f1422; border-radius: 14px; padding: 12px; }
+    .idea h3 { margin: 0 0 6px; font-size: 16px; }
+    ul { margin: 8px 0 0; padding-left: 18px; }
+    li { margin: 6px 0; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .row > div { flex: 1 1 220px; }
+    .btnrow { display:flex; gap:10px; flex-wrap:wrap; }
+    .btnrow button { flex: 1 1 220px; }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .span2,.span3,.span4,.span6 { grid-column: span 2; }
+    }
+    @media print {
+      body { background: #fff; color:#000; }
+      .card { border-color:#ddd; background:#fff; }
+      #controls, .btnrow { display:none !important; }
+      .muted { opacity:1; }
+      .idea { border-color:#ddd; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>D&D One-Shot Idea Generator (5 ideas • Beginning/Middle/End • Villain)</h1>
+
+    <div class="card" id="controls">
+      <div class="grid">
+        <div class="span2">
+          <label>Players</label>
+          <input id="players" type="number" min="1" max="10" value="4" />
+        </div>
+        <div class="span2">
+          <label>Party Level</label>
+          <input id="level" type="number" min="1" max="20" value="5" />
+        </div>
+        <div class="span2">
+          <label>Session length</label>
+          <select id="length">
+            <option value="short">Short (2–3h)</option>
+            <option value="standard" selected>Standard (3–5h)</option>
+            <option value="long">Long (5–8h)</option>
+          </select>
+        </div>
+
+        <div class="span3">
+          <label>Setting</label>
+          <select id="setting">
+            <option value="any" selected>Any</option>
+            <option value="dwarvenKeep">Dwarven Keep</option>
+            <option value="swamp">Swamp / Mire</option>
+            <option value="cityNoir">City Noir</option>
+            <option value="frozenNorth">Frozen North</option>
+            <option value="desertTombs">Desert Tombs</option>
+            <option value="seaIsles">Sea & Isles</option>
+            <option value="feywild">Feywild</option>
+            <option value="shadowRealm">Shadow Realm</option>
+          </select>
+        </div>
+
+        <div class="span3">
+          <label>Tone</label>
+          <select id="tone">
+            <option value="classic" selected>Classic Adventure</option>
+            <option value="horror">Horror</option>
+            <option value="mystery">Mystery</option>
+            <option value="heist">Heist</option>
+            <option value="war">War / Siege</option>
+            <option value="comedy">Comedic Chaos</option>
+          </select>
+        </div>
+
+        <div class="span6">
+          <label>Optional: Include elements (comma separated)</label>
+          <input id="include" placeholder="e.g., cult, dragon, cursed forge, missing child, rival party" />
+          <div class="muted">This nudges ideas to include your keywords.</div>
+        </div>
+
+        <div class="span6">
+          <div class="btnrow">
+            <button id="genBtn">Generate 5 One-Shot Ideas</button>
+            <button id="printBtn">Print</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="out">
+      <div class="muted">Choose options and click <b>Generate</b>.</div>
+    </div>
+  </div>
+
+<script>
+/* =========================
+   Helpers
+   ========================= */
+function randInt(min, max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(a){
+  const arr = a.slice();
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function norm(s){ return (s||"").toLowerCase().trim(); }
+function hasAny(text, terms){
+  const t = norm(text);
+  return terms.some(x => x && t.includes(norm(x)));
+}
+
+/* =========================
+   Setting packs
+   ========================= */
+const SETTINGS = {
+  any: {
+    places:["old road shrine","abandoned watchtower","merchant caravan","forgotten ruins","haunted manor","frontier village"],
+    hooks:["a desperate plea","a strange omen","a bounty posted at dawn","a friend gone missing","a stolen relic","a curse spreading"]
+  },
+  dwarvenKeep: {
+    places:["sealed dwarven gate","rune-lit forge hall","collapsed mineshaft","echoing throne room","ritual chamber beneath the keep"],
+    hooks:["the forge goes cold","miners vanish in pairs","a king’s seal is stolen","runes begin to bleed light","a deep horn sounds at night"]
+  },
+  swamp: {
+    places:["sinkhole temple","rotting boardwalk town","witch’s drowned hut","blackwater mangrove","fog-choked causeway"],
+    hooks:["people disappear into the mist","the water turns bitter","lights drift over the reeds","a plague spreads","something calls from below"]
+  },
+  cityNoir: {
+    places:["lantern-lit alley","masked gala","canal catacombs","watch precinct","smuggler’s theater"],
+    hooks:["a silent murder","a missing ledger","blackmail letters","a corrupt captain","a heist job from a stranger"]
+  },
+  frozenNorth: {
+    places:["ice-locked shipwreck","aurora plateau","white-out pass","frost giant cairn","hot spring cave"],
+    hooks:["a blizzard traps everyone","hunters don’t return","a warm glow under the ice","a spirit demands justice","a rival camp steals supplies"]
+  },
+  desertTombs: {
+    places:["sunken necropolis","glass-sand canyon","scarab vault","oasis of mirrors","fallen obelisk field"],
+    hooks:["a tomb map surfaces","water is cursed","a mummy wakes","a caravan is raided","a star falls and cracks the dunes"]
+  },
+  seaIsles: {
+    places:["storm-battered lighthouse","reef-wreck graveyard","pirate cove","sea-cave shrine","island volcano ridge"],
+    hooks:["ships vanish","a siren’s song returns","a pirate offers a deal","a relic washes ashore","the tide reveals a door"]
+  },
+  feywild: {
+    places:["mushroom ring court","glass pond","thorns-and-roses maze","moonlit market","hollow oak palace"],
+    hooks:["a bargain gone wrong","time slips","a child swapped","a festival invitation","a name is stolen"]
+  },
+  shadowRealm: {
+    places:["eclipse chapel","ink-black river","mirror corridor","ruined cemetery city","tower of whispers"],
+    hooks:["shadows attack at noon","a friend loses their reflection","a bell tolls with no tower","night won’t end","dreams become real"]
+  }
+};
+
+/* =========================
+   Villains + plots (homebrew)
+   ========================= */
+const VILLAINS = [
+  {name:"Varkul the Ash-Oath Knight", type:"fallen champion", motive:"to resurrect a dead oath through blood and fire"},
+  {name:"Sister Múrra, Mire-Witch", type:"hag-touched witch", motive:"to trade the town’s memories for eternal youth"},
+  {name:"Archivist Yrmel, the Ledger Thief", type:"criminal mage", motive:"to erase debts by rewriting reality’s records"},
+  {name:"Thane Brokkr Deep-Bane", type:"dwarven usurper", motive:"to awaken a forge-spirit and bind it as a weapon"},
+  {name:"Captain Silvertongue Rusk", type:"pirate mastermind", motive:"to ransom the sea itself with a chained storm"},
+  {name:"The Choirless", type:"cult leader", motive:"to silence the gods and steal prayer-power"},
+  {name:"Kaldra the White Hunger", type:"ice-bound monster", motive:"to devour heat and turn the world still"},
+  {name:"Prince of Thorns", type:"fey noble", motive:"to win a wager by ruining a mortal wedding"},
+  {name:"The Mirror Baron", type:"shadow noble", motive:"to harvest reflections to build an army of duplicates"}
+];
+
+const TWISTS = [
+  "The ‘victim’ is the villain’s willing accomplice.",
+  "The relic is cursed and slowly changes its bearer.",
+  "A rival adventuring party has the same goal—bad timing, worse manners.",
+  "The villain isn’t lying… but they’re still wrong.",
+  "The ‘monster’ is protecting something innocent.",
+  "The town leadership is covering it up."
+];
+
+const OBJECTIVES = [
+  "Stop a ritual before the final minute.",
+  "Rescue captives from a collapsing location.",
+  "Recover a stolen relic and escape pursuit.",
+  "Expose a conspiracy and survive the hit squad.",
+  "Break a curse by destroying its anchor.",
+  "Win an uneasy alliance before war begins."
+];
+
+const SET_PIECES = [
+  "A chase through tight streets and rooftops.",
+  "A fight on a crumbling bridge over danger.",
+  "A negotiation at a tense dinner table.",
+  "A puzzle door that reacts to names, not keys.",
+  "A battlefield with shifting hazards every round.",
+  "A boss fight with a countdown clock."
+];
+
+/* =========================
+   Scaling guidance text (no stat blocks; just DM notes)
+   ========================= */
+function scalingNotes(level, players, length){
+  const fights = length === "short" ? "2 encounters" : length === "long" ? "4–5 encounters" : "3 encounters";
+  const enemy = level <= 4 ? "Use fewer enemies, avoid hard control effects." :
+                level <= 10 ? "Mix 1 tough foe + 3–6 minions. Add terrain hazards." :
+                "Add legendary-style boss features (extra action/reaction) and higher stakes objectives.";
+  const treasure = level <= 4 ? "1 minor magic trinket OR consumables." :
+                   level <= 10 ? "1 uncommon item OR 2–3 consumables." :
+                   "1 rare item OR story artifact with a drawback.";
+  return { fights, enemy, treasure, playersHint: `Works best for ${players} players at level ${level}.` };
+}
+
+/* =========================
+   Build one idea (5 notes)
+   ========================= */
+function buildIdea(opts){
+  const {players, level, settingKey, tone, includeTerms, length} = opts;
+
+  const setting = SETTINGS[settingKey] || SETTINGS.any;
+  const place = pick(setting.places);
+  const hook = pick(setting.hooks);
+  const villain = pick(VILLAINS);
+  const objective = pick(OBJECTIVES);
+  const setPiece = pick(SET_PIECES);
+  const twist = pick(TWISTS);
+
+  // Tone flavor
+  const toneLine = {
+    classic:"A straightforward threat with heroic stakes.",
+    horror:"Lean into dread: whispers, isolation, body-horror hints, and consequences.",
+    mystery:"Clues, suspects, red herrings; the villain wants the party misled.",
+    heist:"Plans, disguises, timing, alarms, and a clean getaway.",
+    war:"Front lines, desperate allies, siege engines, hard choices.",
+    comedy:"Ridiculous complications that still hit hard when it matters."
+  }[tone] || "A balanced mix of danger and discovery.";
+
+  // Include keyword nudges
+  const includeNudge = includeTerms.length
+    ? `Include: ${includeTerms.slice(0,5).join(", ")}.`
+    : "";
+
+  const scale = scalingNotes(level, players, length);
+
+  // 5 notes: Beginning, Middle, End, Big Plot, Main Villain
+  const beginning = `Hook: ${hook}. The party arrives at the ${place} and immediately finds a clue that points to ${villain.name}.`;
+  const middle = `Pressure rises: ${objective}. Add ${setPiece.toLowerCase()} to force decisions and resource spend.`;
+  const end = `Finale: confront ${villain.name} in a location tied to the setting. ${twist} Make victory depend on solving the objective, not only damage.`;
+  const bigPlot = `Big Plot: ${villain.type} seeks ${villain.motive}. The party’s choices decide whether the fallout becomes a recurring campaign thread.`;
+  const mainVillain = `Main Villain: ${villain.name} — outwardly calm, privately desperate. Give them a clear offer: “Join me, or watch it burn.”`;
+
+  const titleBits = [
+    settingKey === "dwarvenKeep" ? "Iron" : settingKey === "swamp" ? "Mire" : settingKey === "cityNoir" ? "Lantern" :
+    settingKey === "frozenNorth" ? "Frost" : settingKey === "desertTombs" ? "Sand" : settingKey === "seaIsles" ? "Tide" :
+    settingKey === "feywild" ? "Thorn" : settingKey === "shadowRealm" ? "Eclipse" : "Road",
+    ["Oath","Whisper","Ledger","Forge","Crown","Mirror","Storm","Ash","Mask"][randInt(0,8)]
+  ];
+  const title = `${titleBits[0]} of the ${titleBits[1]}`;
+
+  return {
+    title,
+    tags:[`Lv ${level}`, `${players} players`, settingKey, tone],
+    notes:[beginning, middle, end, bigPlot, mainVillain],
+    dmTips:[
+      toneLine,
+      includeNudge || null,
+      `Pacing: Aim for ${scale.fights}.`,
+      `Scaling: ${scale.enemy}`,
+      `Treasure: ${scale.treasure}`
+    ].filter(Boolean)
+  };
+}
+
+/* =========================
+   Generate 5 distinct ideas
+   ========================= */
+function generateFive(opts){
+  const ideas = [];
+  const seenTitles = new Set();
+  let tries = 0;
+
+  while (ideas.length < 5 && tries < 200){
+    tries++;
+    const idea = buildIdea(opts);
+    if (seenTitles.has(idea.title)) continue;
+    seenTitles.add(idea.title);
+    ideas.push(idea);
+  }
+  return ideas;
+}
+
+/* =========================
+   UI
+   ========================= */
+const out = document.getElementById("out");
+document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+document.getElementById("genBtn").addEventListener("click", () => {
+  const players = Number(document.getElementById("players").value);
+  const level = Number(document.getElementById("level").value);
+  const length = document.getElementById("length").value;
+  const settingKey = document.getElementById("setting").value;
+  const tone = document.getElementById("tone").value;
+  const includeTerms = document.getElementById("include").value.split(",").map(s=>s.trim()).filter(Boolean);
+
+  if (!Number.isFinite(players) || players < 1 || players > 10){
+    out.innerHTML = `<div class="muted"><b style="color:#ff9fa6">Error:</b> Players must be 1–10.</div>`;
+    return;
+  }
+  if (!Number.isFinite(level) || level < 1 || level > 20){
+    out.innerHTML = `<div class="muted"><b style="color:#ff9fa6">Error:</b> Level must be 1–20.</div>`;
+    return;
+  }
+
+  const ideas = generateFive({players, level, settingKey, tone, includeTerms, length});
+
+  out.innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <span class="pill">${players} players</span>
+        <span class="pill">Level ${level}</span>
+        <span class="pill">${length}</span>
+        <span class="pill">Setting: ${settingKey}</span>
+        <span class="pill">Tone: ${tone}</span>
+      </div>
+      <div class="muted">Generated ${ideas.length}/5</div>
+    </div>
+
+    <div style="display:grid; gap:12px; margin-top:12px">
+      ${ideas.map((idea, idx) => `
+        <div class="idea">
+          <h3>${idx+1}) ${idea.title}</h3>
+          <div class="muted">
+            ${idea.tags.map(t=>`<span class="pill">${t}</span>`).join("")}
+          </div>
+
+          <div class="muted" style="margin-top:8px"><b>5 Notes</b> (Beginning • Middle • End • Big Plot • Main Villain)</div>
+          <ul>
+            ${idea.notes.map(n=>`<li>${n}</li>`).join("")}
+          </ul>
+
+          <details style="margin-top:10px">
+            <summary>DM Tips</summary>
+            <ul>
+              ${idea.dmTips.map(t=>`<li class="muted">${t}</li>`).join("")}
+            </ul>
+          </details>
+        </div>
+      `).join("")}
+    </div>
+  `;
+});
+
+// Auto-generate once
+document.getElementById("genBtn").click();
+</script>
+</body>
+  </html>
